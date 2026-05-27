@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dime Motion — SOP Selector</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; padding: 2rem; background: #fff; color: #111; max-width: 560px; }
+  h1 { font-size: 15px; font-weight: 500; margin-bottom: 1.5rem; }
+  .label { font-size: 12px; color: #666; margin-bottom: 5px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+  .row { margin-bottom: 1rem; }
+  select { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #fff; color: #111; outline: none; }
+  select:focus { border-color: #999; }
+  select:disabled { opacity: 0.4; cursor: not-allowed; }
+  .result { margin-top: 1.5rem; padding: 1.25rem; background: #f7f7f7; border-radius: 12px; border: 1px solid #eee; display: none; }
+  .result.show { display: block; }
+  .result-name { font-size: 17px; font-weight: 500; margin-bottom: 3px; }
+  .result-type { font-size: 13px; color: #666; margin-bottom: 1rem; }
+  .open-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; font-weight: 500; color: #111; text-decoration: none; background: #fff; }
+  .open-btn:hover { background: #f0f0f0; }
+  .error { color: #c0392b; font-size: 13px; margin-top: 1rem; display: none; }
+  .error.show { display: block; }
+  .loading { font-size: 13px; color: #888; }
+</style>
+</head>
+<body>
+<h1>SOP Selector — Dime Motion</h1>
+<p class="loading" id="loading">Loading SOPs...</p>
+<div id="selectors" style="display:none">
+  <div class="row">
+    <div class="label">Client</div>
+    <select id="client-select"><option value="">Select a client...</option></select>
+  </div>
+  <div class="row">
+    <div class="label">Content type</div>
+    <select id="type-select" disabled><option value="">Select a type...</option></select>
+  </div>
+  <div class="error" id="error-msg">No SOP found for this combination.</div>
+  <div class="result" id="result">
+    <div class="result-name" id="result-name"></div>
+    <div class="result-type" id="result-type"></div>
+    <a class="open-btn" id="open-btn" href="#" target="_blank">↗ Open SOP in Notion</a>
+  </div>
+</div>
+<script>
+const API_KEY = 'pat7ufzbYCBHCSlrq.d56db67dd00b78305f95e85a1a86d71b55852bcc6a7936528a31dc769aff110e';
+const BASE_ID = 'appzUeHyZ0Uv01Qwf';
+const TABLE_ID = 'tblR9zJhbp1zbrxzp';
+const CLIENT_FIELD = 'flddKSYQPw3uFMXT3';
+const TYPE_FIELD = 'fldf0MaG3GpYdYRX2';
+const LINK_FIELD = 'fldNb0k8exd6XgFxo';
+let records = [];
+
+async function loadData() {
+  const url = `https://api.airtable.com/v1/${BASE_ID}/${TABLE_ID}?pageSize=100`;
+  try {
+    const res = await fetch(url, { headers: { 'Authorization': `Bearer ${API_KEY}` } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Failed');
+    records = data.records;
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('selectors').style.display = 'block';
+    const clients = [...new Set(records.map(r => r.fields[CLIENT_FIELD]).filter(Boolean))].sort();
+    const sel = document.getElementById('client-select');
+    clients.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+  } catch(e) {
+    document.getElementById('loading').textContent = 'Error: ' + e.message + '. Try opening: https://cors-anywhere.herokuapp.com/corsdemo first.';
+  }
+}
+
+document.getElementById('client-select').addEventListener('change', function() {
+  const client = this.value;
+  const typeSel = document.getElementById('type-select');
+  typeSel.innerHTML = '<option value="">Select a type...</option>';
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('error-msg').classList.remove('show');
+  if (!client) { typeSel.disabled = true; return; }
+  const types = [...new Set(records.filter(r => r.fields[CLIENT_FIELD] === client).map(r => r.fields[TYPE_FIELD]).filter(Boolean))].sort();
+  types.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; typeSel.appendChild(o); });
+  typeSel.disabled = false;
+});
+
+document.getElementById('type-select').addEventListener('change', function() {
+  const client = document.getElementById('client-select').value;
+  const type = this.value;
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('error-msg').classList.remove('show');
+  if (!client || !type) return;
+  const match = records.find(r => r.fields[CLIENT_FIELD] === client && r.fields[TYPE_FIELD] === type);
+  if (match && match.fields[LINK_FIELD]) {
+    document.getElementById('result-name').textContent = client;
+    document.getElementById('result-type').textContent = type;
+    document.getElementById('open-btn').href = match.fields[LINK_FIELD];
+    document.getElementById('result').classList.add('show');
+  } else {
+    document.getElementById('error-msg').classList.add('show');
+  }
+});
+
+loadData();
+</script>
+</body>
+</html>
